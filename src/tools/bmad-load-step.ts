@@ -7,6 +7,8 @@
 import { Type } from "@sinclair/typebox";
 import { readState, writeState } from "../lib/state.ts";
 import { loadStepFile, listStepFiles, resolveStepPath } from "../lib/step-loader.ts";
+import { getWorkflow } from "../lib/workflow-registry.ts";
+import { loadProjectConfig, resolveTemplateVariables } from "../lib/project-config.ts";
 import { join, dirname } from "node:path";
 import type { ToolResult } from "../types.ts";
 
@@ -41,7 +43,15 @@ export async function execute(
     return text("Error: No active workflow. Start one with `bmad_start_workflow`.");
   }
 
+  let projectConfig;
+  try {
+    projectConfig = await loadProjectConfig(projectPath, state.projectName);
+  } catch (err) {
+    return text(`Error: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
   const active = state.activeWorkflow;
+  const vars = projectConfig.variables;
 
   // If a specific step number was requested, find it by number
   if (params.step != null) {
@@ -67,25 +77,7 @@ export async function execute(
     const targetPath = join(stepsDir, targetFile);
     const stepData = await loadStepFile(targetPath);
 
-    // Resolve variables
-    const vars: Record<string, string> = {
-      "project-root": projectPath,
-      project_name: state.projectName,
-      user_name: "User",
-      communication_language: "english",
-      document_output_language: "english",
-      user_skill_level: "expert",
-      output_folder: "_bmad-output",
-      planning_artifacts: join(projectPath, "_bmad-output/planning-artifacts"),
-      implementation_artifacts: join(projectPath, "_bmad-output/implementation-artifacts"),
-      product_knowledge: join(projectPath, "docs"),
-    };
-
-    let resolvedContent = stepData.content;
-    for (const [key, value] of Object.entries(vars)) {
-      resolvedContent = resolvedContent.replaceAll(`{{${key}}}`, value);
-      resolvedContent = resolvedContent.replaceAll(`{${key}}`, value);
-    }
+    const resolvedContent = resolveTemplateVariables(stepData.content, vars);
 
     // Update state
     active.currentStep = stepData.stepNumber;
@@ -108,8 +100,8 @@ export async function execute(
         "---",
         "",
         stepData.nextStepFile
-          ? `**When complete:** Call \`bmad_save_artifact\` to save this step's output, then \`bmad_load_step\` for the next step.`
-          : `**This is the final step.** Call \`bmad_save_artifact\` to save output, then \`bmad_complete_workflow\` to finalize.`,
+          ? "**When complete:** Call `bmad_save_artifact` to save this step's output, then `bmad_load_step` for the next step."
+          : "**This is the final step.** Call `bmad_save_artifact` to save output, then `bmad_complete_workflow` to finalize.",
       ].join("\n")
     );
   }
@@ -132,23 +124,9 @@ export async function execute(
   if (!nextStepFileValue) {
     return text(
       `This is the final step of the "${active.id}" workflow.\n` +
-        `Call \`bmad_complete_workflow\` to finalize.`
+        "Call `bmad_complete_workflow` to finalize."
     );
   }
-
-  // Resolve the next step path
-  const vars: Record<string, string> = {
-    "project-root": projectPath,
-    project_name: state.projectName,
-    user_name: "User",
-    communication_language: "english",
-    document_output_language: "english",
-    user_skill_level: "expert",
-    output_folder: "_bmad-output",
-    planning_artifacts: join(projectPath, "_bmad-output/planning-artifacts"),
-    implementation_artifacts: join(projectPath, "_bmad-output/implementation-artifacts"),
-    product_knowledge: join(projectPath, "docs"),
-  };
 
   let nextStepPath = resolveStepPath(nextStepFileValue, vars);
 
@@ -176,12 +154,7 @@ export async function execute(
     );
   }
 
-  // Resolve variables in step content (handle both {var} and {{var}} patterns)
-  let resolvedContent = nextStep.content;
-  for (const [key, value] of Object.entries(vars)) {
-    resolvedContent = resolvedContent.replaceAll(`{{${key}}}`, value);
-    resolvedContent = resolvedContent.replaceAll(`{${key}}`, value);
-  }
+  const resolvedContent = resolveTemplateVariables(nextStep.content, vars);
 
   // Update state
   active.currentStep = nextStep.stepNumber;
@@ -203,8 +176,8 @@ export async function execute(
     "---",
     "",
     nextStep.nextStepFile
-      ? `**When complete:** Call \`bmad_save_artifact\` to save this step's output, then \`bmad_load_step\` for the next step.`
-      : `**This is the final step.** Call \`bmad_save_artifact\` to save output, then \`bmad_complete_workflow\` to finalize.`,
+      ? "**When complete:** Call `bmad_save_artifact` to save this step's output, then `bmad_load_step` for the next step."
+      : "**This is the final step.** Call `bmad_save_artifact` to save output, then `bmad_complete_workflow` to finalize.",
   ];
 
   return text(output.join("\n"));

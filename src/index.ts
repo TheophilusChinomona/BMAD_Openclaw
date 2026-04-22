@@ -22,6 +22,7 @@ import * as bmadLoadStep from "./tools/bmad-load-step.ts";
 import * as bmadSaveArtifact from "./tools/bmad-save-artifact.ts";
 import * as bmadCompleteWorkflow from "./tools/bmad-complete-workflow.ts";
 import * as bmadGetState from "./tools/bmad-get-state.ts";
+
 /** All tool modules */
 const TOOLS = [
   bmadInitProject,
@@ -50,6 +51,15 @@ function resolveBmadMethodPath(pluginConfig: Record<string, unknown>): string {
 }
 
 /**
+ * Tool optional registration strategy.
+ * Default is strict registration (optional=false) to improve visibility
+ * on newer OpenClaw tool-policy pipelines.
+ */
+function resolveRegisterAsOptional(pluginConfig: Record<string, unknown>): boolean {
+  return pluginConfig?.registerToolsAsOptional === true;
+}
+
+/**
  * Plugin registration function — called by OpenClaw on load.
  */
 export default function register(api: {
@@ -66,12 +76,17 @@ export default function register(api: {
   logger: { info: (msg: string) => void; warn: (msg: string) => void };
 }) {
   const pluginConfig =
-    (api.config as { plugins?: { entries?: { "bmad-method"?: { config?: Record<string, unknown> } } } })
-      ?.plugins?.entries?.["bmad-method"]?.config ?? {};
+    (api.config as {
+      plugins?: { entries?: { "bmad-method"?: { config?: Record<string, unknown> } } };
+    })?.plugins?.entries?.["bmad-method"]?.config ?? {};
 
   const bmadMethodPath = resolveBmadMethodPath(pluginConfig);
+  const registerAsOptional = resolveRegisterAsOptional(pluginConfig);
 
   api.logger.info(`BMad Method plugin loaded. Method path: ${bmadMethodPath}`);
+  api.logger.info(
+    `BMad Method plugin registration mode: ${registerAsOptional ? "optional" : "strict"}`
+  );
 
   // Context passed to tool execute functions
   const toolContext = { bmadMethodPath };
@@ -86,7 +101,7 @@ export default function register(api: {
           return tool.execute(id, params as never, toolContext as never);
         },
       },
-      { optional: true }
+      { optional: registerAsOptional }
     );
   }
 

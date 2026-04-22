@@ -11,6 +11,10 @@
       "bmadMethodPath": {
         "type": "string",
         "description": "Path to the BMad method files directory. Defaults to the bundled copy."
+      },
+      "registerToolsAsOptional": {
+        "type": "boolean",
+        "description": "When true, tools are registered as optional. Default false (strict) for improved compatibility with recent OpenClaw tool-policy behavior."
       }
     }
   },
@@ -18,6 +22,10 @@
     "bmadMethodPath": {
       "label": "BMad Method Path",
       "placeholder": "Leave empty to use bundled BMad method files"
+    },
+    "registerToolsAsOptional": {
+      "label": "Register Tools As Optional",
+      "placeholder": "false"
     }
   }
 }

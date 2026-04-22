@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import type { AgentPersona } from "../types.ts";
+import type { AgentPersona, AgentPersonaOverride } from "../types.ts";
 
 /**
  * Agent ID to filename mapping.
@@ -24,12 +24,43 @@ const AGENT_FILES: Record<string, string> = {
   "tech-writer": "bmm/agents/tech-writer/tech-writer.agent.yaml",
 };
 
+function applyOverrides(
+  base: AgentPersona,
+  override?: AgentPersonaOverride
+): AgentPersona {
+  if (!override) {
+    return base;
+  }
+
+  const merged: AgentPersona = {
+    ...base,
+    name: override.name ?? base.name,
+    title: override.title ?? base.title,
+    role: override.role ?? base.role,
+    identity: override.identity ?? base.identity,
+    communicationStyle: override.communicationStyle ?? base.communicationStyle,
+    principles: override.principles ?? base.principles,
+    emoji: override.emoji ?? base.emoji,
+    runtimeAgentId: override.runtimeAgentId ?? base.runtimeAgentId,
+  };
+
+  if (override.personaAppend) {
+    const append = override.personaAppend.trim();
+    if (append.length > 0) {
+      merged.principles = `${merged.principles}\n\nAdditional Team Context:\n${append}`;
+    }
+  }
+
+  return merged;
+}
+
 /**
  * Load an agent persona from the BMad method files.
  */
 export async function loadAgentPersona(
   bmadMethodPath: string,
-  agentId: string
+  agentId: string,
+  override?: AgentPersonaOverride
 ): Promise<AgentPersona> {
   const filename = AGENT_FILES[agentId];
   if (!filename) {
@@ -45,7 +76,7 @@ export async function loadAgentPersona(
     throw new Error(`Invalid agent file (no 'agent' root key): ${filePath}`);
   }
 
-  return {
+  const basePersona: AgentPersona = {
     id: agentId,
     name: agent.metadata?.name ?? agentId,
     title: agent.metadata?.title ?? "",
@@ -53,18 +84,28 @@ export async function loadAgentPersona(
     identity: agent.persona?.identity ?? "",
     communicationStyle: agent.persona?.communication_style ?? "",
     principles: agent.persona?.principles ?? "",
+    emoji: agent.metadata?.icon,
   };
+
+  return applyOverrides(basePersona, override);
 }
 
 /**
  * Format an agent persona into a system prompt section.
  */
 export function formatPersonaPrompt(persona: AgentPersona): string {
-  return `## Your Role: ${persona.name} — ${persona.title}
+  const displayName = persona.emoji
+    ? `${persona.emoji} ${persona.name}`
+    : persona.name;
+  const runtimeLine = persona.runtimeAgentId
+    ? `\n\n**Preferred Runtime Agent ID:** ${persona.runtimeAgentId}`
+    : "";
+
+  return `## Your Role: ${displayName} — ${persona.title}
 
 **Identity:** ${persona.identity}
 
-**Communication Style:** ${persona.communicationStyle}
+**Communication Style:** ${persona.communicationStyle}${runtimeLine}
 
 **Principles:**
 ${persona.principles}`;

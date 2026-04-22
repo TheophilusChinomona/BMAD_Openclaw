@@ -48,6 +48,19 @@ Current toolset:
 | `bmad_complete_workflow` | Finalize active workflow |
 | `bmad_get_state` | Inspect current state and progress |
 
+## Optional Team Config (Issue #3)
+
+You can add an optional `bmad.config.yaml` in your project root to override defaults without editing bundled BMAD files.
+
+Supported override areas:
+
+- `core`: user and output defaults (`user_name`, language, output paths)
+- `company`: org context injected into workflow prompts (`name`, `tech_stack`, `conventions`)
+- `agents`: per-agent persona overrides (`name`, `emoji`, `communication_style`, `persona_append`)
+- runtime agent id hints (`openclaw_agent_id`, `codex_agent_id`, `claude_agent_id`, `hermes_agent_id`)
+
+Use the template in [bmad.config.example.yaml](./bmad.config.example.yaml).
+
 ## OpenClaw Setup (Current Working Runtime)
 
 ### Install
@@ -110,6 +123,15 @@ openclaw gateway restart
 [plugins] BMad Method plugin loaded. Method path: ...
 [plugins] BMad Method: registered 7 tools
 ```
+
+Compatibility note (OpenClaw 2026\.3\.13+): tools now register in strict mode by default.
+If your environment requires legacy optional registration, set plugin config `registerToolsAsOptional: true`.
+
+Troubleshooting quick checks:
+
+- Ensure `plugins.entries["bmad-method"].enabled` is `true`
+- Ensure `plugins.allow` includes `"bmad-method"`
+- Ensure `agents.list[].tools.allow` includes either `"bmad-method"` or explicit BMAD tool names
 
 ## Usage
 
