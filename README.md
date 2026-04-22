@@ -20,6 +20,16 @@ The current implementation is OpenClaw-first and acts as the baseline while adap
 
 Roadmap and execution details: [plan.md](./plan.md)
 
+## BMAD Method Source (Upstream Reuse)
+
+Yes, this fork still uses the BMAD method assets from upstream BMAD Method.
+
+- Agent persona definitions are loaded from bundled BMAD YAML files (`bmad-method/bmm/agents/*`, `bmad-method/core/agents/*`).
+- Workflow definitions and step files are loaded from bundled BMAD workflow content (`bmad-method/**/workflows/**`).
+- This plugin does orchestration/runtime integration; it does not replace BMAD methodology content.
+
+In short: BMAD method content remains upstream-compatible, while this project provides runtime adapters and orchestration behavior.
+
 ## What Exists Today
 
 Each workflow uses specialist personas (Analyst, PM, Architect, etc.) with isolated context per workflow. The master orchestration flow is:
@@ -101,6 +111,16 @@ openclaw gateway restart
 [plugins] BMad Method: registered 7 tools
 ```
 
+## Usage
+
+1. Start a chat with `bmad-master`.
+2. Run `bmad_init_project` once for the target repo/project path.
+3. Run `bmad_list_workflows` to choose what is unlocked.
+4. Start with `bmad_start_workflow` in either:
+- `normal` mode (checkpoint/feedback per step)
+- `yolo` mode (autonomous run-through)
+5. During execution, workflow agents cycle through `bmad_load_step` and `bmad_save_artifact` until finalization with `bmad_complete_workflow`.
+
 ## Workflow Shape
 
 ```text
@@ -128,6 +148,15 @@ User -> main -> sessions_send -> bmad-master
                           propose next workflow
 ```
 
+## BMad Phases
+
+| Phase | Primary Agents | Typical Workflows |
+|-------|----------------|-------------------|
+| Analysis | Analyst | Product brief, market/domain/technical research |
+| Planning | PM, UX Designer | PRD creation/validation/editing, UX design |
+| Solutioning | Architect, PM | Architecture, epics and stories, readiness checks |
+| Implementation | SM, Dev, QA | Sprint planning/status, stories, dev, review, test generation |
+
 ## Project Structure
 
 ```text
@@ -150,6 +179,13 @@ npm install
 npm test
 npm run typecheck
 ```
+
+## Architecture History
+
+- V1: Multi-agent via `sessions_spawn` with larger prompt footprint.
+- V2: Single-session persona role-playing.
+- V3 (current baseline): Top-level master agent with workflow-scoped execution and explicit tool/state orchestration.
+- V4 (planned in this fork): Runtime-agnostic core + adapters for OpenClaw, Codex, Claude, and Hermes.
 
 ## License
 
