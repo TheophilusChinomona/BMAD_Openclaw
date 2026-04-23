@@ -132,6 +132,7 @@ Troubleshooting quick checks:
 - Ensure `plugins.entries["bmad-method"].enabled` is `true`
 - Ensure `plugins.allow` includes `"bmad-method"`
 - Ensure `agents.list[].tools.allow` includes either `"bmad-method"` or explicit BMAD tool names
+- If tools still do not appear, restart the OpenClaw gateway after config changes
 
 ## Usage
 
