@@ -82,6 +82,48 @@ export interface AgentPersona {
   identity: string;
   communicationStyle: string;
   principles: string;
+  emoji?: string;
+  runtimeAgentId?: string;
+}
+
+export interface AgentPersonaOverride {
+  name?: string;
+  title?: string;
+  role?: string;
+  identity?: string;
+  communicationStyle?: string;
+  principles?: string;
+  personaAppend?: string;
+  emoji?: string;
+  runtimeAgentId?: string;
+}
+
+export interface CompanyContext {
+  name?: string;
+  techStack?: string;
+  conventions?: string;
+}
+
+export interface BmadProjectVariables {
+  [key: string]: string;
+  "project-root": string;
+  project_name: string;
+  user_name: string;
+  communication_language: string;
+  document_output_language: string;
+  user_skill_level: string;
+  output_folder: string;
+  planning_artifacts: string;
+  implementation_artifacts: string;
+  product_knowledge: string;
+}
+
+export interface BmadProjectConfig {
+  /** Path to bmad.config.yaml if loaded */
+  sourcePath: string | null;
+  variables: BmadProjectVariables;
+  company: CompanyContext;
+  agentOverrides: Record<string, AgentPersonaOverride>;
 }
 
 // ── Step file parsed data ────────────────────────────────────────────────────

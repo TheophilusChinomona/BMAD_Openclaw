@@ -1,0 +1,37 @@
+# Optional project-level overrides for BMAD plugin behavior.
+# Copy this to bmad.config.yaml in your project root and edit only what you need.
+
+core:
+  # Defaults shown below are already used when this file is absent.
+  user_name: "User"
+  communication_language: "english"
+  document_output_language: "english"
+  user_skill_level: "expert"
+  output_folder: "_bmad-output"
+  # planning_artifacts: "_bmad-output/planning-artifacts"
+  # implementation_artifacts: "_bmad-output/implementation-artifacts"
+  # product_knowledge: "docs"
+
+company:
+  # Optional org context injected into workflow prompts.
+  name: "Acme Corp"
+  tech_stack: "TypeScript, Next.js, Postgres"
+  conventions: |
+    - Conventional commits
+    - Trunk-based development
+    - Keep pull requests small
+
+agents:
+  analyst:
+    # Optional persona metadata overrides.
+    name: "Maya"
+    emoji: "🧠"
+    communication_style: "Direct and evidence-first"
+    persona_append: "Always include confidence levels and top-3 unknowns."
+
+    # Optional runtime-specific preferred agent id.
+    # Any of these keys map to runtimeAgentId internally.
+    openclaw_agent_id: "maya-analyst"
+    # codex_agent_id: "maya-analyst"
+    # claude_agent_id: "maya-analyst"
+    # hermes_agent_id: "maya-analyst"

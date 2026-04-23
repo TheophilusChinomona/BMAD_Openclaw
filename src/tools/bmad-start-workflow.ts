@@ -10,6 +10,7 @@ import { readState, writeState } from "../lib/state.ts";
 import { getWorkflow } from "../lib/workflow-registry.ts";
 import { loadAgentPersona, formatPersonaPrompt } from "../lib/agent-loader.ts";
 import { findFirstStep, loadStepFile, countSteps } from "../lib/step-loader.ts";
+import { loadProjectConfig, resolveTemplateVariables } from "../lib/project-config.ts";
 import {
   ORCHESTRATOR_RULES,
   YOLO_MODE_RULES,
@@ -62,15 +63,15 @@ export async function execute(
     } catch {
       return text(
         `Error: Project structure is incomplete — missing \`${p.replace(projectPath + "/", "")}\`. ` +
-          `Run \`bmad_init_project\` to properly initialize the project. ` +
-          `Do NOT create project directories manually.`
+          "Run `bmad_init_project` to properly initialize the project. " +
+          "Do NOT create project directories manually."
       );
     }
   }
   if (state.activeWorkflow) {
     return text(
       `Error: Workflow "${state.activeWorkflow.id}" is already in progress (step ${state.activeWorkflow.currentStep}). ` +
-        `Complete it with \`bmad_complete_workflow\` or cancel it first.`
+        "Complete it with `bmad_complete_workflow` or cancel it first."
     );
   }
 
@@ -86,14 +87,25 @@ export async function execute(
   if (unmet.length > 0) {
     return text(
       `Error: Missing prerequisites for "${workflowId}": ${unmet.join(", ")}. ` +
-        `Complete those workflows first.`
+        "Complete those workflows first."
     );
+  }
+
+  let projectConfig;
+  try {
+    projectConfig = await loadProjectConfig(projectPath, state.projectName);
+  } catch (err) {
+    return text(`Error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // Load agent persona
   let persona;
   try {
-    persona = await loadAgentPersona(context.bmadMethodPath, workflowDef.agentId);
+    persona = await loadAgentPersona(
+      context.bmadMethodPath,
+      workflowDef.agentId,
+      projectConfig.agentOverrides[workflowDef.agentId]
+    );
   } catch (err: any) {
     return text(`Error loading agent persona "${workflowDef.agentId}": ${err.message}`);
   }
@@ -145,27 +157,8 @@ export async function execute(
   // Build the full context for the master
   const modeRules = mode === "yolo" ? YOLO_MODE_RULES : NORMAL_MODE_RULES;
 
-  // Variable resolution map for step content
-  // These match the variables from BMad module.yaml + core config
-  const vars: Record<string, string> = {
-    "project-root": projectPath,
-    project_name: state.projectName,
-    user_name: "User",
-    communication_language: "english",
-    document_output_language: "english",
-    user_skill_level: "expert",
-    output_folder: "_bmad-output",
-    planning_artifacts: join(projectPath, "_bmad-output/planning-artifacts"),
-    implementation_artifacts: join(projectPath, "_bmad-output/implementation-artifacts"),
-    product_knowledge: join(projectPath, "docs"),
-  };
-
   // Resolve variables in step content (handle both {var} and {{var}} patterns)
-  let resolvedContent = stepContent;
-  for (const [key, value] of Object.entries(vars)) {
-    resolvedContent = resolvedContent.replaceAll(`{{${key}}}`, value);
-    resolvedContent = resolvedContent.replaceAll(`{${key}}`, value);
-  }
+  const resolvedContent = resolveTemplateVariables(stepContent, projectConfig.variables);
 
   const interactiveInstructions = mode === "normal" ? `
 ## Interactive Mode Rules
@@ -177,10 +170,25 @@ After completing each step:
 5. When feedback arrives, incorporate it and continue to the next step via \`bmad_load_step\`
 ` : "";
 
+  const companyLines: string[] = [];
+  if (projectConfig.company.name || projectConfig.company.techStack || projectConfig.company.conventions) {
+    companyLines.push("## Company Context", "");
+    if (projectConfig.company.name) {
+      companyLines.push(`- **Name:** ${projectConfig.company.name}`);
+    }
+    if (projectConfig.company.techStack) {
+      companyLines.push(`- **Tech Stack:** ${projectConfig.company.techStack}`);
+    }
+    if (projectConfig.company.conventions) {
+      companyLines.push(`- **Conventions:** ${projectConfig.company.conventions}`);
+    }
+    companyLines.push("", "---", "");
+  }
+
   const output = [
     `# BMad Workflow Agent: ${persona.name}`,
     "",
-    `You are a dedicated workflow agent. Complete this workflow and stop.`,
+    "You are a dedicated workflow agent. Complete this workflow and stop.",
     "",
     formatPersonaPrompt(persona),
     "",
@@ -191,16 +199,23 @@ After completing each step:
     interactiveInstructions,
     "---",
     "",
-    `## Workflow Context`,
+    "## Workflow Context",
     "",
     `**Project:** ${state.projectName} at \`${projectPath}\``,
     `**Workflow:** ${workflowDef.name} (${workflowId})`,
     `**Mode:** ${mode}`,
     `**Steps:** ${totalSteps ?? "unknown"}`,
+    ...(persona.runtimeAgentId
+      ? [`**Preferred Runtime Agent ID:** ${persona.runtimeAgentId}`]
+      : []),
     "",
+    ...(projectConfig.sourcePath
+      ? [`**Project Config:** \`${projectConfig.sourcePath}\``, ""]
+      : []),
     "---",
     "",
-    `## Step 1 — Execute Now`,
+    ...companyLines,
+    "## Step 1 — Execute Now",
     "",
     resolvedContent,
     "",
@@ -208,7 +223,7 @@ After completing each step:
     "",
     `**After each step:** Call \`bmad_save_artifact\` with projectPath="${projectPath}" to save output, then \`bmad_load_step\` with projectPath="${projectPath}" for the next step.`,
     `**Final step:** Call \`bmad_save_artifact\`, then \`bmad_complete_workflow\` with projectPath="${projectPath}".`,
-    `**Do NOT start additional workflows.** Complete this one and stop.`,
+    "**Do NOT start additional workflows.** Complete this one and stop.",
   ];
 
   return text(output.join("\n"));

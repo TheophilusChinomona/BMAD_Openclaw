@@ -25,6 +25,20 @@ describe("agent-loader", () => {
     expect(persona.name).toBe("John");
   });
 
+  it("applies persona overrides from config", async () => {
+    const persona = await loadAgentPersona(BMAD_METHOD, "analyst", {
+      name: "Maya",
+      emoji: "🧠",
+      personaAppend: "Always include confidence levels.",
+      runtimeAgentId: "maya-analyst",
+    });
+
+    expect(persona.name).toBe("Maya");
+    expect(persona.emoji).toBe("🧠");
+    expect(persona.runtimeAgentId).toBe("maya-analyst");
+    expect(persona.principles).toContain("Additional Team Context");
+  });
+
   it("throws for unknown agent", async () => {
     await expect(
       loadAgentPersona(BMAD_METHOD, "nonexistent")
@@ -32,10 +46,13 @@ describe("agent-loader", () => {
   });
 
   it("formatPersonaPrompt produces readable output", async () => {
-    const persona = await loadAgentPersona(BMAD_METHOD, "analyst");
+    const persona = await loadAgentPersona(BMAD_METHOD, "analyst", {
+      runtimeAgentId: "analyst-01",
+    });
     const prompt = formatPersonaPrompt(persona);
     expect(prompt).toContain("Mary");
     expect(prompt).toContain("Business Analyst");
     expect(prompt).toContain("Identity:");
+    expect(prompt).toContain("Preferred Runtime Agent ID");
   });
 });
